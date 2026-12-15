@@ -3,125 +3,346 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="CAMPUS CART — a simple, student-friendly campus essentials store.">
-  <title>CAMPUS CART | Student Essentials</title>
-  <link rel="stylesheet" href="styles.css?v=account-side-nav-2">
+  <meta name="description" content="CAMPUS CART — a simple, student-friendly campus essentials marketplace.">
+  <meta property="og:title" content="CAMPUS CART | Student Marketplace">
+  <meta property="og:description" content="Buy and sell everyday student essentials on campus.">
+  <title>CAMPUS CART | Student Marketplace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="topline"></div>
-  <header>
-    <nav class="nav">
-      <a class="logo" href="#">CAMPUS <span>CART</span></a>
+  <div class="ambient-bg" aria-hidden="true">
+    <span class="ambient-orb ambient-orb--blue"></span>
+    <span class="ambient-orb ambient-orb--amber"></span>
+    <span class="ambient-orb ambient-orb--soft"></span>
+    <span class="ambient-cursor" id="ambientCursor"></span>
+  </div>
+  <header class="site-header">
+    <nav class="nav" aria-label="Primary navigation">
+      <a class="logo" href="#shop" id="logoLink">
+        <span class="logo-mark" aria-hidden="true"></span>
+        <span class="logo-text">CAMPUS <span>CART</span></span>
+      </a>
+
       <div class="navlinks">
-        <a href="#shop" id="shopLink">Shop</a><a href="#about">About</a>
-        <button class="nav-action" id="messagesNav">Messages</button>
-        <button class="nav-action" id="sellerNav">Seller Dashboard</button>
-        <button class="nav-action" id="accountNav">Login / Register</button>
-        <button class="cartbtn" id="openCart">Cart (<span id="cartCount">0</span>)</button>
+        <a href="#shop" class="nav-link" id="shopLink">Shop</a>
+        <a href="#about" class="nav-link" id="aboutLink">About</a>
+        <button type="button" class="nav-link" id="messagesNav">Messages</button>
+        <button type="button" class="nav-link" id="sellerNav" hidden>Seller</button>
+      </div>
+
+      <div class="nav-actions">
+        <button type="button" class="cartbtn" id="openCart" aria-label="Open shopping cart and saved items">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/>
+            <path d="M3 6h18"/>
+            <path d="M16 10a4 4 0 0 1-8 0"/>
+          </svg>
+          <span>Cart</span>
+          <span class="cart-count" id="cartCount">0</span>
+        </button>
+
+        <button type="button" class="account-btn" id="accountNav" aria-label="Account and menu">
+          <span class="account-btn-avatar" id="navAvatar" hidden></span>
+          <span id="accountNavLabel">Sign in</span>
+        </button>
+
+        <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Open navigation menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" x2="20" y1="6" y2="6"/>
+            <line x1="4" x2="20" y1="12" y2="12"/>
+            <line x1="4" x2="20" y1="18" y2="18"/>
+          </svg>
+        </button>
       </div>
     </nav>
   </header>
 
-  <main>
-    <section class="hero"><div class="hero-inner">
-      <div class="reveal">
-        <div class="eyebrow">Made for campus life</div>
-        <h1>Everyday essentials. One easy stop.</h1>
-        <p>Find the little things that make student life simpler — from study must-haves to daily carry essentials.</p>
-        <a class="primary hero-link" href="#shop">Explore the shop</a>
+  <main id="homeView">
+    <section class="hero">
+      <div class="hero-inner">
+        <div class="hero-copy reveal in">
+          <p class="eyebrow">Student Marketplace</p>
+          <h1>Campus essentials, traded simply.</h1>
+          <p class="hero-subtitle">Browse textbooks, electronics, and study gear listed by verified students. Message sellers directly and save items for later.</p>
+          <div class="hero-cta-group">
+            <a class="primary hero-link" href="#shop">Explore Shop</a>
+            <button type="button" class="secondary-btn hero-secondary" id="heroSellBtn">Start Selling</button>
+          </div>
+        </div>
+
+        <div class="hero-media reveal in">
+          <div class="hero-frame">
+            <img
+              id="heroShowcaseImg"
+              src="/src/assets/images/campus_essentials_hero_1797345554312.jpg"
+              alt="Curated student essentials including laptop, matte blue headphones, amber hardcover notebook, and ceramic mug"
+              referrerPolicy="no-referrer"
+            >
+          </div>
+        </div>
       </div>
-      <div class="hero-art reveal"><div class="hero-bag" aria-label="Shopping bag">🛍️</div></div>
-    </div></section>
+    </section>
 
     <section class="section" id="shop">
-      <div class="section-head"><div>
-        <div class="eyebrow">The collection</div>
-        <h2>Shop student essentials</h2>
-        <p>Useful picks for class, study sessions, and everything in between.</p>
-      </div></div>
-      <div class="tools">
-        <input class="search" id="search" type="search" placeholder="Search products..." aria-label="Search products">
-        <div id="filters" class="filters"></div>
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Marketplace</p>
+          <h2>Browse listings</h2>
+        </div>
+        <p class="listing-count" id="listingCount">0 listings</p>
       </div>
+
+      <div class="tools">
+        <div class="search-wrap">
+          <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"/>
+            <path d="m21 21-4.3-4.3"/>
+          </svg>
+          <input class="search" id="search" type="search" placeholder="Search textbooks, calculators, bags..." aria-label="Search products">
+          <button type="button" class="search-clear" id="clearSearch" aria-label="Clear search" hidden>×</button>
+        </div>
+
+        <div class="tools-right">
+          <div id="filters" class="filters" role="group" aria-label="Filter by category"></div>
+          <label class="sort-wrap">
+            <span class="sr-only">Sort products</span>
+            <select id="sortSelect" class="sort-select" aria-label="Sort products">
+              <option value="newest">Newest</option>
+              <option value="price-asc">Price: Low to High</option>
+              <option value="price-desc">Price: High to Low</option>
+              <option value="name-asc">Name: A to Z</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
       <div class="grid" id="products"></div>
     </section>
 
-    <section class="about" id="about"><div class="about-inner">
-      <div class="reveal">
-        <div class="eyebrow">Why Campus Cart</div>
-        <h2>Campus life, made a little easier.</h2>
-        <p>A clean, convenient place to find everyday student essentials. Browse the collection, add what you need, and keep moving through your day.</p>
+    <section class="about" id="about">
+      <div class="about-inner">
+        <div class="about-head reveal">
+          <p class="eyebrow">How it works</p>
+          <h2>Built for quick, transparent campus trading.</h2>
+        </div>
+        <div class="pillars reveal">
+          <div class="pillar">
+            <span class="pillar-num">01</span>
+            <h3>Verified Accounts</h3>
+            <p>Students register and verify their email before listing items or messaging sellers.</p>
+          </div>
+          <div class="pillar">
+            <span class="pillar-num">02</span>
+            <h3>Direct Inquiry</h3>
+            <p>Ask questions, check availability, and arrange campus meetups in real-time chat.</p>
+          </div>
+          <div class="pillar">
+            <span class="pillar-num">03</span>
+            <h3>Synced Cart & Saved</h3>
+            <p>Keep track of items in your cart across devices or bookmark picks for later.</p>
+          </div>
+        </div>
       </div>
-      <div class="perks reveal">
-        <div class="perk"><div>📚</div><b>Study-ready</b><span>Practical picks for class and study.</span></div>
-        <div class="perk"><div>🎒</div><b>Everyday useful</b><span>Essentials for life on the go.</span></div>
-        <div class="perk"><div>✨</div><b>Simple shopping</b><span>Easy browsing and a tidy cart.</span></div>
-        <div class="perk"><div>💚</div><b>Student focused</b><span>Designed with campus life in mind.</span></div>
-      </div>
-    </div></section>
+    </section>
   </main>
 
   <section class="app-view" id="sellerView" hidden>
-    <div class="app-view-head"><div><div class="eyebrow">Seller center</div><h2>My product dashboard</h2><p>Manage the products listed under your seller account.</p></div><button class="secondary-btn" id="backHomeFromSeller">Back to shop</button></div>
-    <div class="dashboard-stats" id="sellerStats"></div>
-    <form class="seller-form" id="productForm">
-      <h3 id="productFormTitle">Add a product</h3>
-      <input type="hidden" id="editProductId">
-      <div class="form-grid">
-        <label>Product name<input id="productName" required maxlength="90" placeholder="e.g. Scientific Calculator"></label>
-        <label>Category<select id="productCategory" required><option>Books</option><option>Gadgets</option><option>School Supplies</option><option>Clothing</option><option>Accessories</option></select></label>
-        <label>Price (₱)<input id="productPrice" type="number" min="1" step="0.01" required placeholder="250"></label>
-        <label>Product photo<input id="productPhotoFile" type="file" accept="image/*"><small>Choose an image smaller than 5 MB. Uploading replaces the current photo.</small></label>
-        <label>Or use a photo URL (optional)<input id="productImage" type="url" placeholder="https://..."></label>
-        <div class="photo-preview-wrap" id="photoPreviewWrap" hidden><img id="photoPreview" alt="Product photo preview"><button class="secondary-btn" type="button" id="clearPhoto">Remove selected photo</button></div>
-        <label class="wide">Description<textarea id="productDescription" rows="3" maxlength="1000" placeholder="Describe your product..." required></textarea></label>
+    <div class="app-view-head">
+      <div>
+        <p class="eyebrow">Seller Center</p>
+        <h2>My products</h2>
+        <p>Create, edit, and manage listings published under your account.</p>
       </div>
-      <div class="form-actions"><button class="primary" type="submit" id="saveProductBtn">Save product</button><button class="secondary-btn" type="button" id="cancelEditProduct" hidden>Cancel edit</button></div>
-      <p class="form-note" id="sellerFormNote">Products are saved to your Firebase Firestore database.</p>
-    </form>
-    <h3 class="subheading">My listed products</h3><div class="seller-products" id="sellerProducts"><p class="empty">Log in as a seller to manage products.</p></div>
+      <button type="button" class="secondary-btn" id="backHomeFromSeller">Back to shop</button>
+    </div>
+
+    <div class="dashboard-stats" id="sellerStats"></div>
+
+    <div class="seller-workspace">
+      <form class="seller-form" id="productForm">
+        <div class="form-head">
+          <h3 id="productFormTitle">Add a product</h3>
+          <button type="button" class="text-btn" id="cancelEditProduct" hidden>Cancel edit</button>
+        </div>
+        <input type="hidden" id="editProductId">
+        <div class="form-grid">
+          <label>
+            Product name
+            <input id="productName" required maxlength="90" placeholder="e.g. Scientific Calculator">
+          </label>
+          <label>
+            Category
+            <select id="productCategory" required>
+              <option>Books</option>
+              <option>Gadgets</option>
+              <option>School Supplies</option>
+              <option>Clothing</option>
+              <option>Accessories</option>
+              <option>Others</option>
+            </select>
+          </label>
+          <label>
+            Price (₱)
+            <input id="productPrice" type="number" min="1" step="0.01" required placeholder="250">
+          </label>
+          <label>
+            Or photo URL (optional)
+            <input id="productImage" type="url" placeholder="https://...">
+          </label>
+          <label class="wide">
+            Upload product photo
+            <input id="productPhotoFile" type="file" accept="image/*">
+            <small>Choose an image under 5 MB. Uploading replaces the current photo.</small>
+          </label>
+          <div class="photo-preview-wrap wide" id="photoPreviewWrap" hidden>
+            <img id="photoPreview" alt="Product photo preview" referrerPolicy="no-referrer">
+            <button class="secondary-btn" type="button" id="clearPhoto">Remove photo</button>
+          </div>
+          <label class="wide">
+            Description
+            <textarea id="productDescription" rows="3" maxlength="1000" placeholder="Condition, pickup location, or included accessories..." required></textarea>
+          </label>
+        </div>
+        <div class="form-actions">
+          <button class="primary" type="submit" id="saveProductBtn">Publish product</button>
+        </div>
+        <p class="form-note" id="sellerFormNote">Listings publish immediately to the live marketplace.</p>
+      </form>
+
+      <div class="seller-list-panel">
+        <div class="seller-list-head">
+          <h3 class="subheading">Published listings</h3>
+          <input type="search" id="sellerSearch" class="seller-search" placeholder="Filter my items..." aria-label="Filter my listed products">
+        </div>
+        <div class="seller-products" id="sellerProducts">
+          <p class="empty">Log in as a seller to manage products.</p>
+        </div>
+      </div>
+    </div>
   </section>
 
   <section class="app-view" id="messagesView" hidden>
-    <div class="app-view-head"><div><div class="eyebrow">CampusCart inbox</div><h2>Your messages</h2><p>Talk directly with buyers and sellers about products.</p></div><button class="secondary-btn" id="backHomeFromMessages">Back to shop</button></div>
-    <div class="messaging-layout"><aside class="conversation-list"><h3>Conversations</h3><div id="conversationList"><p class="empty">Log in to view your conversations.</p></div></aside><div class="chat-panel"><div class="chat-heading" id="chatHeading">Select a conversation</div><div class="chat-messages" id="chatMessages"><p class="empty">Your messages will appear here.</p></div><form class="chat-compose" id="messageForm"><input id="messageInput" maxlength="2000" placeholder="Write a message..." autocomplete="off" disabled><button class="primary" type="submit" disabled id="sendMessageBtn">Send</button></form></div></div>
+    <div class="app-view-head">
+      <div>
+        <p class="eyebrow">Inbox</p>
+        <h2>Messages</h2>
+        <p>Direct inquiries between buyers and sellers.</p>
+      </div>
+      <button type="button" class="secondary-btn" id="backHomeFromMessages">Back to shop</button>
+    </div>
+
+    <div class="messaging-layout">
+      <aside class="conversation-list">
+        <h3>Conversations</h3>
+        <div id="conversationList">
+          <p class="empty">Log in to view your conversations.</p>
+        </div>
+      </aside>
+      <div class="chat-panel">
+        <div class="chat-heading" id="chatHeading">Select a conversation</div>
+        <div class="chat-messages" id="chatMessages">
+          <p class="empty">Your messages will appear here.</p>
+        </div>
+        <form class="chat-compose" id="messageForm">
+          <input id="messageInput" maxlength="2000" placeholder="Write a message..." autocomplete="off" disabled>
+          <button class="primary" type="submit" disabled id="sendMessageBtn">Send</button>
+        </form>
+      </div>
+    </div>
   </section>
 
-  <footer><div class="footer-inner">
-    <b>CAMPUS CART</b><span>Student essentials, made simple.</span>
-    <span>© <span id="year"></span> Campus Cart</span>
-  </div></footer>
+  <footer>
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <strong>CAMPUS CART</strong>
+        <span>Student marketplace</span>
+      </div>
+      <span class="footer-copy">© <span id="year"></span> Campus Cart</span>
+    </div>
+  </footer>
 
+  <!-- Cart & Saved Items Drawer -->
   <div class="overlay" id="overlay"></div>
-  <aside class="drawer" id="drawer" aria-label="Shopping cart">
-    <div class="drawer-head"><h2>Your cart</h2><button class="close" id="closeCart" aria-label="Close cart">×</button></div>
-    <div class="cart-items" id="cartItems"></div>
-    <div class="cart-foot">
-      <div class="total"><span>Total</span><span id="cartTotal">₱0.00</span></div>
-      <button class="primary checkout" id="checkout">Continue to checkout</button>
-      <p class="demo-note">Demo storefront: checkout and payment processing are not connected.</p>
+  <aside class="drawer" id="drawer" aria-label="Shopping cart and saved items">
+    <div class="drawer-head">
+      <div class="drawer-tabs" role="tablist" aria-label="Bag view">
+        <button type="button" class="drawer-tab active" data-bag-tab="cart" role="tab" aria-selected="true">Cart (<span id="drawerCartCount">0</span>)</button>
+        <button type="button" class="drawer-tab" data-bag-tab="saved" role="tab" aria-selected="false">Saved (<span id="drawerSavedCount">0</span>)</button>
+      </div>
+      <button type="button" class="close" id="closeCart" aria-label="Close drawer">×</button>
+    </div>
+
+    <div class="drawer-pane" id="cartPane">
+      <div class="cart-items" id="cartItems"></div>
+      <div class="cart-foot">
+        <div class="total"><span>Subtotal</span><span id="cartTotal">₱0.00</span></div>
+        <button type="button" class="primary checkout" id="checkout">Continue to checkout</button>
+        <p class="demo-note">Campus pickup coordination is arranged via seller messaging. Payments are not connected.</p>
+      </div>
+    </div>
+
+    <div class="drawer-pane" id="savedPane" hidden>
+      <div class="cart-items" id="savedItems"></div>
     </div>
   </aside>
-  <div class="toast" id="toast">Added to your cart</div>
 
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite">Added to your cart</div>
+
+  <!-- Product Details Modal -->
   <div class="product-modal" id="productModal" aria-hidden="true">
     <div class="product-modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-      <button class="modal-close" id="closeProductModal" aria-label="Close product details">×</button>
+      <button type="button" class="modal-close" id="closeProductModal" aria-label="Close product details">×</button>
       <div id="modalContent" class="modal-content"></div>
     </div>
   </div>
 
+  <!-- Auth Modal -->
   <div class="auth-backdrop" id="authBackdrop" hidden>
-    <section class="auth-card" role="dialog" aria-modal="true" aria-labelledby="authTitle">
-      <button class="modal-close" id="closeAuth" aria-label="Close">×</button>
-      <div class="eyebrow">Welcome to CampusCart</div><h2 id="authTitle">Login to your account</h2>
-      <p class="auth-intro">Use your account to message sellers and manage your products.</p>
+    <section class="auth-card" id="authCard" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+      <button type="button" class="modal-close" id="closeAuth" aria-label="Close">×</button>
+      <p class="eyebrow">Campus Cart</p>
+      <h2 id="authTitle">Login to your account</h2>
+      <p class="auth-intro">Access your cart, message sellers, or manage your listings.</p>
+      <div class="auth-banner" id="authStatusBanner" role="status" aria-live="polite" hidden></div>
       <form id="authForm">
-        <label id="authNameWrap" hidden>Full name<input id="authName" maxlength="80" placeholder="Your name"></label>
-        <label>Email address<input id="authEmail" type="email" required autocomplete="email" placeholder="you@example.com"></label>
-        <label>Password<div class="password-input-wrap"><input id="authPassword" type="password" required minlength="8" autocomplete="current-password" placeholder="At least 8 characters"><button class="password-toggle" type="button" data-password-target="authPassword" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button></div><button class="forgot-password" id="forgotPassword" type="button">Forgot Password?</button></label>
-        <label id="authConfirmPasswordWrap" hidden>Confirm password<div class="password-input-wrap"><input id="authConfirmPassword" type="password" autocomplete="new-password" placeholder="Repeat your password"><button class="password-toggle" type="button" data-password-target="authConfirmPassword" aria-label="Show confirmation password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></label>
-        <label id="authRoleWrap" hidden>Account type<select id="authRole"><option value="buyer">Buyer / Student</option><option value="seller">Seller</option></select></label>
+        <label id="authNameWrap" hidden>
+          Full name
+          <input id="authName" maxlength="80" placeholder="Your name">
+        </label>
+        <label>
+          Email address
+          <input id="authEmail" type="email" required autocomplete="email" placeholder="you@university.edu">
+        </label>
+        <label>
+          Password
+          <div class="password-input-wrap">
+            <input id="authPassword" type="password" required minlength="8" autocomplete="current-password" placeholder="At least 8 characters">
+            <button class="password-toggle" type="button" data-password-target="authPassword" aria-label="Show password" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <button class="forgot-password" id="forgotPassword" type="button">Forgot Password?</button>
+        </label>
+        <label id="authConfirmPasswordWrap" hidden>
+          Confirm password
+          <div class="password-input-wrap">
+            <input id="authConfirmPassword" type="password" autocomplete="new-password" placeholder="Repeat your password">
+            <button class="password-toggle" type="button" data-password-target="authConfirmPassword" aria-label="Show confirmation password" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </label>
+        <label id="authRoleWrap" hidden>
+          Account type
+          <select id="authRole">
+            <option value="buyer">Buyer / Student</option>
+            <option value="seller">Seller</option>
+          </select>
+        </label>
         <button class="primary auth-submit" type="submit" id="authSubmit">Login</button>
       </form>
       <p class="auth-switch" id="authSwitch">No account yet? <button type="button" id="switchAuthMode">Register</button></p>
@@ -129,23 +350,133 @@
     </section>
   </div>
 
+  <!-- Navigation Side Menu: Profile, Settings & Account Management -->
   <div class="account-panel-backdrop" id="accountPanelBackdrop" hidden></div>
   <aside class="account-panel" id="accountPanel" aria-hidden="true" aria-labelledby="accountPanelTitle" inert>
-    <div class="account-panel-head"><div><div class="eyebrow">CampusCart</div><h2 id="accountPanelTitle">My account</h2></div><button class="modal-close" id="closeAccountPanel" aria-label="Close account panel">×</button></div>
-    <div class="account-layout">
-      <nav class="account-menu" aria-label="Account navigation">
-        <button type="button" class="active" data-account-section="overview" aria-current="page">Overview</button>
-        <button type="button" data-account-section="security">Security</button>
-        <button type="button" data-account-section="removal">Account removal</button>
+    <div class="account-panel-head">
+      <div class="account-panel-user">
+        <div class="account-avatar" id="accountPanelAvatar" aria-hidden="true">CC</div>
+        <div>
+          <h2 id="accountPanelTitle">Account</h2>
+          <p class="account-panel-sub" id="accountPanelSubtitle">Marketplace profile & settings</p>
+        </div>
+      </div>
+      <button type="button" class="modal-close" id="closeAccountPanel" aria-label="Close side menu">×</button>
+    </div>
+
+    <div class="side-menu-body">
+      <nav class="side-nav" aria-label="Side menu navigation">
+        <div class="side-nav-group" id="sideNavQuickLinks">
+          <span class="side-nav-label">Marketplace</span>
+          <button type="button" class="side-nav-item" data-nav-target="home">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            <span>Shop</span>
+          </button>
+          <button type="button" class="side-nav-item" data-nav-target="messages">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span>Messages</span>
+          </button>
+          <button type="button" class="side-nav-item" data-nav-target="seller" id="sideNavSeller" hidden>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/></svg>
+            <span>My Products</span>
+          </button>
+          <button type="button" class="side-nav-item" data-nav-target="saved">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
+            <span>Saved Items</span>
+          </button>
+        </div>
+
+        <div class="side-nav-group" id="sideNavAccountTabs">
+          <span class="side-nav-label">Account & Settings</span>
+          <button type="button" class="side-nav-item active" data-account-section="overview" aria-current="page">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <span>User Profile</span>
+          </button>
+          <button type="button" class="side-nav-item" data-account-section="security">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>Settings</span>
+          </button>
+          <button type="button" class="side-nav-item" data-account-section="removal">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span>Account Management</span>
+          </button>
+        </div>
       </nav>
+
       <div class="account-content">
-        <section class="account-card account-page" id="accountSectionOverview"><div class="account-avatar" aria-hidden="true">👤</div><h3 id="accountPanelName">Your account</h3><p id="accountPanelEmail"></p><div class="account-meta"><span id="accountPanelRole"></span><span id="accountPanelVerification"></span></div></section>
-        <section class="account-section account-page" id="accountSectionSecurity" hidden><div class="eyebrow">Settings</div><h3>Sign-in & security</h3><p>Send a password reset link to your account email.</p><button class="secondary-btn" type="button" id="accountResetPassword">Send password reset email</button></section>
-        <section class="account-section account-removal account-page" id="accountSectionRemoval" hidden><div class="eyebrow">Account controls</div><h3>Request account removal</h3><p>We’ll record your request for review. Your account and data will not be deleted automatically.</p><button class="danger-btn" type="button" id="requestAccountRemoval">Request account removal</button><p class="form-note" id="accountRemovalStatus" aria-live="polite"></p></section>
+        <section class="account-page" id="accountSectionOverview">
+          <div class="profile-summary">
+            <h3 id="accountPanelName">Guest</h3>
+            <p class="profile-email" id="accountPanelEmail">Sign in to sync your cart, messages, and listings.</p>
+            <div class="account-meta">
+              <span id="accountPanelRole">Visitor</span>
+              <span aria-hidden="true">·</span>
+              <span id="accountPanelVerification">Not signed in</span>
+            </div>
+          </div>
+
+          <div class="profile-stats">
+            <div class="profile-stat">
+              <span>Cart items</span>
+              <b id="sideStatCart">0</b>
+            </div>
+            <div class="profile-stat">
+              <span>Saved items</span>
+              <b id="sideStatSaved">0</b>
+            </div>
+          </div>
+
+          <div class="side-guest-cta" id="sideGuestCta" hidden>
+            <button type="button" class="primary" id="sideSignInBtn">Sign in or register</button>
+          </div>
+        </section>
+
+        <section class="account-page" id="accountSectionSecurity" hidden>
+          <div class="settings-block">
+            <p class="eyebrow">Preferences</p>
+            <h3>Marketplace display</h3>
+            <label class="setting-row">
+              <span>Compact product grid</span>
+              <input type="checkbox" id="settingCompactGrid">
+            </label>
+          </div>
+
+          <div class="settings-block" id="securityPasswordBlock">
+            <p class="eyebrow">Security</p>
+            <h3>Password reset</h3>
+            <p>Send a password reset link to your registered email address.</p>
+            <button class="secondary-btn" type="button" id="accountResetPassword">Send password reset email</button>
+          </div>
+        </section>
+
+        <section class="account-page" id="accountSectionRemoval" hidden>
+          <div class="settings-block account-removal">
+            <p class="eyebrow">Account controls</p>
+            <h3>Request account removal</h3>
+            <p>Submitting a request queues your account for administrator review. Your data is not deleted automatically.</p>
+            <button class="danger-btn" type="button" id="requestAccountRemoval">Request account removal</button>
+            <p class="form-note" id="accountRemovalStatus" aria-live="polite"></p>
+          </div>
+        </section>
       </div>
     </div>
-    <button class="account-logout" type="button" id="accountLogout">Log out</button>
+
+    <div class="side-menu-foot">
+      <button class="account-logout" type="button" id="accountLogout" hidden>Log out</button>
+    </div>
   </aside>
+
+  <!-- Custom Confirm Modal -->
+  <div class="confirm-backdrop" id="confirmBackdrop" hidden>
+    <div class="confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+      <h3 id="confirmTitle">Confirm action</h3>
+      <p id="confirmMessage"></p>
+      <div class="confirm-actions">
+        <button type="button" class="secondary-btn" id="confirmCancel">Cancel</button>
+        <button type="button" class="danger-btn" id="confirmProceed">Confirm</button>
+      </div>
+    </div>
+  </div>
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>

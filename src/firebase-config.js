@@ -10,11 +10,41 @@ window.CAMPUSCART_FIREBASE_CONFIG = {
   measurementId: "G-F5EG0LKS5B"
 };
 
-const cfg = window.CAMPUSCART_FIREBASE_CONFIG;
-window.campusCartFirebaseReady = Boolean(cfg && cfg.apiKey && cfg.projectId);
-if (window.campusCartFirebaseReady) {
-  if (!firebase.apps.length) firebase.initializeApp(cfg);
-  window.ccAuth = firebase.auth();
-  window.ccDb = firebase.firestore();
-  window.ccStorage = firebase.storage();
-}
+(function initCampusCartFirebase() {
+  const cfg = window.CAMPUSCART_FIREBASE_CONFIG;
+  const hasConfig = Boolean(cfg && cfg.apiKey && cfg.projectId && cfg.appId);
+  const sdkLoaded = typeof firebase !== "undefined";
+
+  if (!hasConfig || !sdkLoaded) {
+    window.campusCartFirebaseReady = false;
+    window.campusCartFirebaseError = !sdkLoaded
+      ? "Firebase SDK could not be loaded. Check your internet connection."
+      : "Firebase configuration is incomplete.";
+    return;
+  }
+
+  try {
+    if (!firebase.apps.length) {
+      firebase.initializeApp(cfg);
+    }
+    window.ccAuth = typeof firebase.auth === "function" ? firebase.auth() : null;
+    window.ccDb = typeof firebase.firestore === "function" ? firebase.firestore() : null;
+    if (window.ccDb && typeof window.ccDb.settings === "function") {
+      try {
+        window.ccDb.settings({
+          experimentalForceLongPolling: true,
+          experimentalAutoDetectLongPolling: false
+        });
+      } catch (settingsError) {
+        console.warn("Firestore settings skipped:", settingsError);
+      }
+    }
+    window.ccStorage = typeof firebase.storage === "function" ? firebase.storage() : null;
+    window.campusCartFirebaseReady = Boolean(window.ccAuth && window.ccDb);
+    window.campusCartFirebaseError = null;
+  } catch (error) {
+    console.error("Firebase initialization failed:", error);
+    window.campusCartFirebaseReady = false;
+    window.campusCartFirebaseError = error?.message || "Firebase initialization failed.";
+  }
+})();
