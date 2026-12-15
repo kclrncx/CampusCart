@@ -10,8 +10,16 @@ let cartReady = false;
 let cartLoadToken = 0;
 let selectedPhotoFile = null;
 let photoPreviewUrl = null;
+let activeTheme = "dark";
 
-const peso = amount => "₱" + Number(amount || 0).toFixed(2);
+const pesoFormatter = new Intl.NumberFormat("en-PH", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2
+});
+const peso = amount => {
+  const num = Number(amount);
+  return "₱" + pesoFormatter.format(Number.isFinite(num) ? num : 0);
+};
 const $ = id => document.getElementById(id);
 
 const productsElement = $("products");
@@ -21,12 +29,15 @@ const drawer = $("drawer");
 const overlay = $("overlay");
 const productModal = $("productModal");
 const modalContent = $("modalContent");
+const sellerModal = $("sellerModal");
+const sellerModalContent = $("sellerModalContent");
 
 let currentUser = null;
 let currentProfile = null;
 let authMode = "login";
 let liveProducts = [];
 let selectedConversationId = null;
+let pendingMessageProduct = null;
 let unsubscribeProducts = null;
 let unsubscribeConversations = null;
 let unsubscribeMessages = null;
@@ -55,11 +66,145 @@ function safeText(value) {
   }[char]));
 }
 
+const SOCIAL_PLATFORMS = [
+  {
+    key: "facebook",
+    suffix: "Facebook",
+    label: "Facebook",
+    svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z"/></svg>'
+  },
+  {
+    key: "messenger",
+    suffix: "Messenger",
+    label: "Messenger",
+    svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.145 2 11.258c0 2.91 1.454 5.503 3.726 7.2V22l3.405-1.869c.909.252 1.872.388 2.869.388 5.523 0 10-4.145 10-9.261C22 6.145 17.523 2 12 2zm1.002 12.463-2.548-2.719-4.97 2.719 5.467-5.803 2.61 2.719 4.908-2.719-5.467 5.803z"/></svg>'
+  },
+  {
+    key: "instagram",
+    suffix: "Instagram",
+    label: "Instagram",
+    svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>'
+  },
+  {
+    key: "tiktok",
+    suffix: "Tiktok",
+    label: "TikTok",
+    svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.87a8.2 8.2 0 0 0 4.76 1.52v-3.4a4.85 4.85 0 0 1-1-.3z"/></svg>'
+  },
+  {
+    key: "x",
+    suffix: "X",
+    label: "X / Twitter",
+    svg: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>'
+  },
+  {
+    key: "website",
+    suffix: "Website",
+    label: "Website / Other",
+    svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>'
+  }
+];
+
+function sanitizeExternalUrl(raw) {
+  let value = String(raw || "").trim();
+  if (!value) return "";
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(value) && /^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(\/.*)?$/.test(value)) {
+    value = "https://" + value;
+  }
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return "";
+    return parsed.href;
+  } catch {
+    return "";
+  }
+}
+
+function sanitizeLinksMap(rawLinks) {
+  const clean = {};
+  if (!rawLinks || typeof rawLinks !== "object") return clean;
+  for (const platform of SOCIAL_PLATFORMS) {
+    const url = sanitizeExternalUrl(rawLinks[platform.key]);
+    if (url) clean[platform.key] = url;
+  }
+  return clean;
+}
+
+function collectSocialLinks(prefix) {
+  const links = {};
+  for (const platform of SOCIAL_PLATFORMS) {
+    const input = $(`${prefix}Link${platform.suffix}`);
+    if (!input) continue;
+    const raw = input.value.trim();
+    if (!raw) continue;
+    const clean = sanitizeExternalUrl(raw);
+    if (!clean) {
+      return { links: null, invalidInput: input, invalidLabel: platform.label };
+    }
+    links[platform.key] = clean;
+  }
+  return { links, invalidInput: null, invalidLabel: "" };
+}
+
+function populateSocialBadges() {
+  document.querySelectorAll(".social-glow-badge[data-platform]").forEach(badge => {
+    const platform = SOCIAL_PLATFORMS.find(item => item.key === badge.dataset.platform);
+    if (platform) {
+      badge.innerHTML = `<span class="social-glow-inner">${platform.svg}</span>`;
+    }
+  });
+}
+
+function socialLinksMarkup(rawLinks) {
+  const links = sanitizeLinksMap(rawLinks);
+  return SOCIAL_PLATFORMS
+    .filter(platform => links[platform.key])
+    .map(platform => `
+      <a class="social-glow-link" data-platform="${safeText(platform.key)}" href="${safeText(links[platform.key])}" target="_blank" rel="noopener noreferrer" aria-label="${safeText(platform.label)}" title="${safeText(platform.label)}">
+        <span class="social-glow-inner">${platform.svg}</span>
+      </a>
+    `)
+    .join("");
+}
+
 function getInitials(name, email) {
   const source = (name || email || "CC").trim();
   const parts = source.split(/\s+/).filter(Boolean);
   if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
   return source.slice(0, 2).toUpperCase();
+}
+
+function sanitizeImageUrl(url) {
+  const raw = String(url || "").trim();
+  if (!raw) return "";
+  if (/^https?:\/\/[^\s"'<>]+$/i.test(raw)) return raw;
+  if (/^data:image\/(png|jpe?g|webp|gif);base64,[a-z0-9+/=]+$/i.test(raw)) return raw;
+  return "";
+}
+
+function avatarMarkup(photoUrl, name, email, className) {
+  const initials = getInitials(name, email);
+  const cleanUrl = sanitizeImageUrl(photoUrl);
+  if (!cleanUrl) {
+    return `<span class="${className}" aria-hidden="true">${safeText(initials)}</span>`;
+  }
+  return `<span class="${className}" aria-hidden="true">` +
+    `<img src="${safeText(cleanUrl)}" alt="${safeText(name || "User")}" referrerpolicy="no-referrer" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.hidden=false;">` +
+    `<span hidden>${safeText(initials)}</span>` +
+  `</span>`;
+}
+
+function renderAvatarInto(element, photoUrl, name, email, fallbackText = "") {
+  if (!element) return;
+  const initials = fallbackText || getInitials(name, email);
+  const cleanUrl = sanitizeImageUrl(photoUrl);
+  if (!cleanUrl) {
+    element.textContent = initials;
+    return;
+  }
+  element.innerHTML =
+    `<img src="${safeText(cleanUrl)}" alt="${safeText(name || "Profile photo")}" referrerpolicy="no-referrer" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.hidden=false;">` +
+    `<span hidden>${safeText(initials)}</span>`;
 }
 
 function fallbackMarkup(label) {
@@ -128,14 +273,43 @@ function toggleSaved(id) {
   updateAccountUI();
 }
 
+function applyTheme(theme, persist = true) {
+  activeTheme = theme === "light" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", activeTheme);
+
+  document.querySelectorAll("[data-theme-choice]").forEach(btn => {
+    const isMatch = btn.dataset.themeChoice === activeTheme;
+    btn.classList.toggle("active", isMatch);
+    btn.setAttribute("aria-pressed", String(isMatch));
+  });
+
+  const footerBtn = $("footerThemeToggle");
+  const footerLabel = $("footerThemeLabel");
+  if (footerBtn && footerLabel) {
+    const nextIsLight = activeTheme === "dark";
+    footerLabel.textContent = nextIsLight ? "Light mode" : "Dark mode";
+    footerBtn.setAttribute("aria-label", nextIsLight ? "Switch to light mode" : "Switch to dark mode");
+    const svg = footerBtn.querySelector("svg");
+    if (svg) {
+      svg.innerHTML = nextIsLight
+        ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>'
+        : '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>';
+    }
+  }
+
+  if (persist) saveSettings();
+}
+
 function loadSettings() {
   try {
     const parsed = JSON.parse(localStorage.getItem(settingsKey) || "{}");
     const compact = Boolean(parsed.compactGrid);
     $("settingCompactGrid").checked = compact;
     productsElement.classList.toggle("compact", compact);
+    applyTheme(parsed.theme === "light" ? "light" : "dark", false);
   } catch {
     $("settingCompactGrid").checked = false;
+    applyTheme("dark", false);
   }
 }
 
@@ -143,7 +317,7 @@ function saveSettings() {
   const compact = Boolean($("settingCompactGrid").checked);
   productsElement.classList.toggle("compact", compact);
   try {
-    localStorage.setItem(settingsKey, JSON.stringify({ compactGrid: compact }));
+    localStorage.setItem(settingsKey, JSON.stringify({ compactGrid: compact, theme: activeTheme }));
   } catch (error) {
     console.error(error);
   }
@@ -200,7 +374,7 @@ function renderProducts() {
 
   const visible = allProducts().filter(product => {
     const categoryMatch = activeCategory === "All" || product.category === activeCategory;
-    const searchMatch = !query || [product.name, product.category, product.description, product.ownerName]
+    const searchMatch = !query || [product.name, product.category, product.description, product.ownerName, product.ownerNickname]
       .some(value => String(value || "").toLowerCase().includes(query));
     return categoryMatch && searchMatch;
   });
@@ -225,6 +399,16 @@ function renderProducts() {
 
   productsElement.innerHTML = visible.map((product, index) => {
     const saved = isSaved(product.id);
+    const isOwn = currentUser && product.ownerId === currentUser.uid;
+    const sellerPhoto = sanitizeImageUrl(
+      product.ownerPhoto || (isOwn ? currentProfile?.photoURL : "")
+    );
+    const sellerName = (isOwn && currentProfile?.name) ? currentProfile.name : (product.ownerName || "");
+    const sellerNick = String((isOwn && currentProfile?.nickname !== undefined) ? currentProfile.nickname : (product.ownerNickname || "")).trim();
+    const sellerDisplay = sellerNick
+      ? (sellerName ? `${sellerName} (@${sellerNick.replace(/^@/, "")})` : `@${sellerNick.replace(/^@/, "")}`)
+      : sellerName;
+
     return `
       <article class="product" style="animation-delay:${Math.min(index * 28, 220)}ms">
         <div class="product-media">
@@ -240,7 +424,7 @@ function renderProducts() {
         <div class="product-info">
           <div class="product-meta">
             <span>${safeText(product.category || "Item")}</span>
-            ${product.ownerName ? `<span aria-hidden="true">·</span><span>${safeText(product.ownerName)}</span>` : ""}
+            ${sellerDisplay ? `<span aria-hidden="true">·</span><button type="button" class="seller-inline seller-trigger" data-seller-product="${safeText(product.id)}" aria-label="View seller ${safeText(sellerName || sellerNick)} info">${avatarMarkup(sellerPhoto, sellerName || sellerNick, "", "seller-mini-avatar")}<span class="seller-inline-name">${safeText(sellerDisplay)}</span></button>` : ""}
           </div>
           <h3>${safeText(product.name)}</h3>
           <div class="product-bottom">
@@ -257,6 +441,12 @@ function renderProducts() {
   });
   productsElement.querySelectorAll("[data-details]").forEach(button => {
     button.addEventListener("click", () => openProductDetails(button.dataset.details));
+  });
+  productsElement.querySelectorAll("[data-seller-product]").forEach(button => {
+    button.addEventListener("click", event => {
+      event.stopPropagation();
+      openSellerProfile(button.dataset.sellerProduct);
+    });
   });
   productsElement.querySelectorAll("[data-save]").forEach(button => {
     button.addEventListener("click", event => {
@@ -278,6 +468,14 @@ function openProductDetails(id) {
     ? `<button type="button" class="secondary-btn" id="messageSellerBtn">Message seller</button>`
     : "";
 
+  const isOwn = currentUser && product.ownerId === currentUser.uid;
+  const sellerName = (isOwn && currentProfile?.name) ? currentProfile.name : (product.ownerName || "Campus Cart seller");
+  const sellerNick = String((isOwn && currentProfile?.nickname !== undefined) ? currentProfile.nickname : (product.ownerNickname || "")).trim();
+  const sellerPhoto = sanitizeImageUrl(
+    product.ownerPhoto || (isOwn ? currentProfile?.photoURL : "")
+  );
+  const sellerLinksHtml = socialLinksMarkup((isOwn && currentProfile?.links) ? currentProfile.links : product.ownerLinks);
+
   modalContent.innerHTML = `
     <div class="modal-media">
       ${productImageMarkup(product.image, product.name, "modal-image")}
@@ -292,7 +490,17 @@ function openProductDetails(id) {
         <button type="button" class="secondary-btn" id="modalSaveBtn">${saved ? "Saved" : "Save item"}</button>
         ${sellerAction}
       </div>
-      <p class="seller-byline">${product.ownerName ? `Listed by ${safeText(product.ownerName)}` : "Campus Cart seller"}</p>
+      <button type="button" class="seller-byline-btn" id="modalSellerProfileBtn" aria-label="View ${safeText(sellerName)} profile and listings">
+        <span class="seller-byline-main">
+          ${avatarMarkup(sellerPhoto, sellerName, "", "seller-modal-avatar")}
+          <span class="seller-byline-copy">
+            <span>Listed by</span>
+            <strong>${safeText(sellerName)}${sellerNick ? ` <span class="seller-nickname-inline">(@${safeText(sellerNick.replace(/^@/, ""))})</span>` : ""}</strong>
+          </span>
+        </span>
+        <span class="seller-byline-hint">View seller</span>
+      </button>
+      ${sellerLinksHtml ? `<div class="seller-social-links" aria-label="Seller platforms">${sellerLinksHtml}</div>` : ""}
     </div>
   `;
 
@@ -308,10 +516,14 @@ function openProductDetails(id) {
     toggleSaved(id);
     $("modalSaveBtn").textContent = isSaved(id) ? "Saved" : "Save item";
   });
+  $("modalSellerProfileBtn").addEventListener("click", () => {
+    closeProductDetails();
+    openSellerProfile(product.id);
+  });
   if ($("messageSellerBtn")) {
     $("messageSellerBtn").addEventListener("click", async () => {
-      await startConversation(product);
       closeProductDetails();
+      await startConversation(product);
     });
   }
 }
@@ -319,7 +531,123 @@ function openProductDetails(id) {
 function closeProductDetails() {
   productModal.classList.remove("active");
   productModal.setAttribute("aria-hidden", "true");
-  document.body.style.overflow = "";
+  if (!sellerModal.classList.contains("active")) {
+    document.body.style.overflow = "";
+  }
+}
+
+function openSellerProfile(productId) {
+  const product = findProduct(productId);
+  if (!product) return;
+
+  const ownerId = product.ownerId || "";
+  const isOwn = Boolean(currentUser && ownerId && ownerId === currentUser.uid);
+  const sellerListings = ownerId
+    ? allProducts().filter(item => item.ownerId === ownerId)
+    : [product];
+
+  const sourceWithPhoto = sellerListings.find(item => sanitizeImageUrl(item.ownerPhoto)) || product;
+  const sourceWithLinks = sellerListings.find(item => Object.keys(sanitizeLinksMap(item.ownerLinks)).length > 0) || product;
+  const sourceWithNick = sellerListings.find(item => String(item.ownerNickname || "").trim()) || product;
+
+  const sellerName = (isOwn && currentProfile?.name)
+    ? currentProfile.name
+    : (product.ownerName || sourceWithPhoto.ownerName || "Campus Cart seller");
+  const sellerNick = String(
+    (isOwn && currentProfile?.nickname !== undefined) ? currentProfile.nickname : (sourceWithNick.ownerNickname || "")
+  ).trim();
+  const sellerPhoto = sanitizeImageUrl(
+    (isOwn && currentProfile?.photoURL) ? currentProfile.photoURL : sourceWithPhoto.ownerPhoto
+  );
+  const sellerLinks = (isOwn && currentProfile?.links)
+    ? currentProfile.links
+    : sourceWithLinks.ownerLinks;
+  const sellerLinksHtml = socialLinksMarkup(sellerLinks);
+
+  const actionMarkup = !ownerId
+    ? `<span class="seller-modal-meta">Direct messaging is unavailable for this listing.</span>`
+    : (isOwn
+      ? (currentProfile?.role === "seller"
+        ? `<button type="button" class="secondary-btn" id="sellerModalDashboardBtn">Open Seller Dashboard</button>`
+        : `<span class="seller-modal-meta">This is your account.</span>`)
+      : `<button type="button" class="primary" id="sellerModalMessageBtn">Message seller</button>`);
+
+  sellerModalContent.innerHTML = `
+    <div class="seller-modal-head">
+      ${avatarMarkup(sellerPhoto, sellerName, "", "profile-avatar-lg")}
+      <div class="seller-modal-head-copy">
+        <p class="eyebrow">Seller Profile</p>
+        <h2 id="sellerModalTitle">${safeText(sellerName)}</h2>
+        ${sellerNick ? `<p class="profile-nickname">@${safeText(sellerNick.replace(/^@/, ""))}</p>` : ""}
+        <p class="seller-modal-meta">Verified Campus Cart seller · ${sellerListings.length} active ${sellerListings.length === 1 ? "listing" : "listings"}</p>
+      </div>
+    </div>
+
+    <div class="seller-modal-actions">
+      ${actionMarkup}
+    </div>
+
+    ${sellerLinksHtml ? `
+      <div class="seller-modal-platforms">
+        <p class="seller-modal-section-label">Available on</p>
+        <div class="seller-social-links" aria-label="Seller social links">${sellerLinksHtml}</div>
+      </div>
+    ` : ""}
+
+    <div class="seller-modal-listings">
+      <p class="seller-modal-section-label">Published items (${sellerListings.length})</p>
+      <div class="seller-listing-grid">
+        ${sellerListings.map(item => `
+          <button type="button" class="seller-listing-row" data-seller-item="${safeText(item.id)}">
+            <div class="seller-product-thumb">${productImageMarkup(item.image, item.name, "cart-thumb")}</div>
+            <div class="seller-listing-copy">
+              <b>${safeText(item.name)}</b>
+              <span>${safeText(item.category || "Item")}</span>
+            </div>
+            <span class="seller-listing-price">${peso(Number(item.price))}</span>
+          </button>
+        `).join("")}
+      </div>
+    </div>
+  `;
+
+  sellerModal.classList.add("active");
+  sellerModal.setAttribute("aria-hidden", "false");
+  document.body.style.overflow = "hidden";
+
+  if ($("sellerModalMessageBtn")) {
+    $("sellerModalMessageBtn").addEventListener("click", async () => {
+      closeSellerProfile();
+      await startConversation({
+        ...product,
+        ownerId,
+        ownerName: sellerName,
+        ownerPhoto: sellerPhoto
+      });
+    });
+  }
+
+  if ($("sellerModalDashboardBtn")) {
+    $("sellerModalDashboardBtn").addEventListener("click", () => {
+      closeSellerProfile();
+      showView("seller");
+    });
+  }
+
+  sellerModalContent.querySelectorAll("[data-seller-item]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      closeSellerProfile();
+      openProductDetails(btn.dataset.sellerItem);
+    });
+  });
+}
+
+function closeSellerProfile() {
+  sellerModal.classList.remove("active");
+  sellerModal.setAttribute("aria-hidden", "true");
+  if (!productModal.classList.contains("active") && !drawer.classList.contains("open") && !$("accountPanel").classList.contains("open")) {
+    document.body.style.overflow = "";
+  }
 }
 
 function writeCart(next) {
@@ -589,7 +917,7 @@ function openAuth(mode = "login") {
 function closeAuth() {
   $("authBackdrop").hidden = true;
   setAuthStatus("", "");
-  if (!drawer.classList.contains("open") && !$("accountPanel").classList.contains("open") && !productModal.classList.contains("active")) {
+  if (!drawer.classList.contains("open") && !$("accountPanel").classList.contains("open") && !productModal.classList.contains("active") && !sellerModal.classList.contains("active")) {
     document.body.style.overflow = "";
   }
 }
@@ -600,6 +928,9 @@ function updateAuthForm() {
   $("authSubmit").textContent = registering ? "Create account" : "Login";
   $("authNameWrap").hidden = !registering;
   $("authRoleWrap").hidden = !registering;
+  $("authNicknameWrap").hidden = !registering;
+  $("authSocialWrap").hidden = !registering;
+  if (!registering) $("authSocialWrap").open = false;
   $("authName").required = registering;
   $("authRole").required = registering;
   $("authConfirmPasswordWrap").hidden = !registering;
@@ -678,12 +1009,20 @@ async function handleAuthSubmit(event) {
   try {
     if (authMode === "register") {
       const name = $("authName").value.trim();
+      const nickname = $("authNickname").value.trim();
       const role = $("authRole").value;
       const confirmPassword = $("authConfirmPassword").value;
+      const { links, invalidInput, invalidLabel } = collectSocialLinks("auth");
 
       if (!name) { setAuthStatus("Enter your full name.", "error"); return; }
       if (password.length < 8) { setAuthStatus("Use a password with at least 8 characters.", "error"); return; }
       if (password !== confirmPassword) { setAuthStatus("The passwords do not match.", "error"); return; }
+      if (invalidInput) {
+        $("authSocialWrap").open = true;
+        setAuthStatus(`Enter a valid ${invalidLabel} URL (for example https://...).`, "error");
+        invalidInput.focus();
+        return;
+      }
 
       const credential = await ccAuth.createUserWithEmailAndPassword(email, password);
       let verificationError = null;
@@ -691,8 +1030,11 @@ async function handleAuthSubmit(event) {
       const profileData = {
         uid: credential.user.uid,
         name,
+        nickname,
         email,
-        role
+        role,
+        photoURL: "",
+        links: links || {}
       };
       try { localStorage.setItem(`campusCartProfile_${credential.user.uid}`, JSON.stringify(profileData)); } catch {}
       try { await credential.user.updateProfile({ displayName: name }); } catch {}
@@ -722,6 +1064,11 @@ async function handleAuthSubmit(event) {
       updateAuthForm();
       $("authEmail").value = email;
       $("authPassword").value = "";
+      $("authNickname").value = "";
+      SOCIAL_PLATFORMS.forEach(p => {
+        const input = $(`authLink${p.suffix}`);
+        if (input) input.value = "";
+      });
       statusNotice = {
         text: `Verification email sent to ${email}. Check your inbox and spam folder, click the verification link, then log in below.`,
         type: "success"
@@ -760,7 +1107,11 @@ async function handleAuthSubmit(event) {
       currentUser = credential.user;
       let cached = null;
       try { cached = JSON.parse(localStorage.getItem(`campusCartProfile_${credential.user.uid}`) || "null"); } catch {}
-      currentProfile = cached || { name: credential.user.displayName || credential.user.email, role: "buyer" };
+      currentProfile = cached || {
+        name: credential.user.displayName || credential.user.email,
+        role: "buyer",
+        photoURL: credential.user.photoURL || ""
+      };
       updateAccountUI();
       loginSucceeded = true;
       closeAuth();
@@ -783,6 +1134,13 @@ async function handleAuthSubmit(event) {
   }
 
   if (loginSucceeded && currentUser) {
+    if (pendingMessageProduct && pendingMessageProduct.ownerId && pendingMessageProduct.ownerId !== currentUser.uid) {
+      const queuedProduct = pendingMessageProduct;
+      pendingMessageProduct = null;
+      await startConversation(queuedProduct);
+      return;
+    }
+    pendingMessageProduct = null;
     if (currentProfile?.role === "seller") {
       showView("seller");
       showNotice("Email verified! Your seller dashboard is open.");
@@ -822,21 +1180,32 @@ function updateAccountUI() {
   const signedIn = Boolean(currentUser);
   const isSeller = signedIn && currentProfile?.role === "seller";
   const displayName = currentProfile?.name || currentUser?.email || "Account";
+  const nickname = signedIn ? String(currentProfile?.nickname || "").trim() : "";
   const initials = getInitials(currentProfile?.name, currentUser?.email);
+  const photoUrl = signedIn ? sanitizeImageUrl(currentProfile?.photoURL || currentUser?.photoURL || "") : "";
+  const links = signedIn ? sanitizeLinksMap(currentProfile?.links) : {};
+  const socialHtml = signedIn ? socialLinksMarkup(links) : "";
 
-  $("accountNavLabel").textContent = signedIn ? displayName.split(" ")[0] : "Sign in";
-  $("navAvatar").textContent = initials;
+  $("accountNavLabel").textContent = signedIn ? (nickname || displayName.split(" ")[0]) : "Sign in";
+  renderAvatarInto($("navAvatar"), photoUrl, displayName, currentUser?.email, initials);
   $("navAvatar").hidden = !signedIn;
   $("sellerNav").hidden = !isSeller;
   $("sideNavSeller").hidden = !isSeller;
 
-  $("accountPanelAvatar").textContent = signedIn ? initials : "CC";
+  renderAvatarInto($("accountPanelAvatar"), photoUrl, displayName, currentUser?.email, signedIn ? initials : "CC");
+  renderAvatarInto($("profileAvatarPreview"), photoUrl, displayName, currentUser?.email, signedIn ? initials : "CC");
   $("accountPanelTitle").textContent = signedIn ? displayName : "Menu";
   $("accountPanelSubtitle").textContent = signedIn
     ? (isSeller ? "Seller account" : "Buyer / Student account")
     : "Browse, settings & account";
 
   $("accountPanelName").textContent = signedIn ? displayName : "Guest visitor";
+  const nickEl = $("accountPanelNickname");
+  if (nickEl) {
+    nickEl.hidden = !nickname;
+    nickEl.textContent = nickname ? `@${nickname.replace(/^@/, "")}` : "";
+  }
+
   $("accountPanelEmail").textContent = signedIn
     ? (currentUser.email || "")
     : "Sign in to sync your cart, message sellers, or publish listings.";
@@ -847,6 +1216,38 @@ function updateAccountUI() {
     ? (currentUser.emailVerified ? "Email verified" : "Email not verified")
     : "Not signed in";
 
+  const socialRow = $("profileSocialRow");
+  if (socialRow) {
+    socialRow.hidden = !socialHtml;
+    socialRow.innerHTML = socialHtml;
+  }
+
+  $("profilePhotoControls").hidden = !signedIn;
+  $("profileDetailsBlock").hidden = !signedIn;
+  $("removeProfilePhotoBtn").hidden = !photoUrl;
+
+  const urlInput = $("profilePhotoUrl");
+  if (urlInput && document.activeElement !== urlInput) {
+    urlInput.value = /^https?:\/\//i.test(photoUrl) ? photoUrl : "";
+  }
+
+  if (signedIn) {
+    const fullNameInput = $("profileFullName");
+    if (fullNameInput && document.activeElement !== fullNameInput) {
+      fullNameInput.value = currentProfile?.name || "";
+    }
+    const nicknameInput = $("profileNickname");
+    if (nicknameInput && document.activeElement !== nicknameInput) {
+      nicknameInput.value = nickname;
+    }
+    SOCIAL_PLATFORMS.forEach(platform => {
+      const linkInput = $(`profileLink${platform.suffix}`);
+      if (linkInput && document.activeElement !== linkInput) {
+        linkInput.value = links[platform.key] || "";
+      }
+    });
+  }
+
   $("sideGuestCta").hidden = signedIn;
   $("securityPasswordBlock").hidden = !signedIn;
   $("accountLogout").hidden = !signedIn;
@@ -854,6 +1255,214 @@ function updateAccountUI() {
   $("heroSellBtn").textContent = isSeller ? "Seller Dashboard" : "Start Selling";
 
   $("sideStatSaved").textContent = savedIds.filter(id => findProduct(id)).length;
+}
+
+function setProfilePhotoBusy(busy) {
+  $("uploadProfilePhotoBtn").disabled = busy;
+  $("saveProfilePhotoUrlBtn").disabled = busy;
+  $("removeProfilePhotoBtn").disabled = busy;
+  $("uploadProfilePhotoBtn").textContent = busy ? "Saving..." : "Upload photo";
+}
+
+function compressProfileImage(file) {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const size = 240;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("Canvas context unavailable.");
+
+        const side = Math.min(img.width, img.height);
+        const sx = Math.max(0, (img.width - side) / 2);
+        const sy = Math.max(0, (img.height - side) / 2);
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+        canvas.toBlob(blob => {
+          URL.revokeObjectURL(objectUrl);
+          resolve({ blob, dataUrl });
+        }, "image/jpeg", 0.82);
+      } catch (error) {
+        URL.revokeObjectURL(objectUrl);
+        reject(error);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("Could not read image file."));
+    };
+    img.src = objectUrl;
+  });
+}
+
+async function syncSellerListingsFields(fields) {
+  if (!currentUser || !firebaseReady()) return;
+  const mine = liveProducts.filter(product => product.ownerId === currentUser.uid);
+  if (!mine.length) return;
+
+  mine.forEach(product => {
+    Object.assign(product, fields);
+  });
+  renderProducts();
+  if (!$("sellerView").hidden) renderSellerProducts();
+
+  try {
+    for (let i = 0; i < mine.length; i += 400) {
+      const batch = ccDb.batch();
+      mine.slice(i, i + 400).forEach(product => {
+        batch.update(ccDb.collection("products").doc(product.id), {
+          ...fields,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+      });
+      await batch.commit();
+    }
+  } catch (error) {
+    console.warn("Could not sync seller profile to listings:", error);
+  }
+}
+
+async function saveProfilePicture(rawUrl) {
+  if (!currentUser || !firebaseReady()) return;
+  const cleanUrl = sanitizeImageUrl(rawUrl);
+  if (rawUrl && !cleanUrl) {
+    showNotice("Enter a valid https:// image URL.");
+    return;
+  }
+
+  const nextProfile = {
+    uid: currentUser.uid,
+    name: currentProfile?.name || currentUser.displayName || currentUser.email,
+    nickname: currentProfile?.nickname || "",
+    email: currentUser.email || "",
+    role: currentProfile?.role || "buyer",
+    photoURL: cleanUrl,
+    links: sanitizeLinksMap(currentProfile?.links)
+  };
+  currentProfile = nextProfile;
+  try {
+    localStorage.setItem(`campusCartProfile_${currentUser.uid}`, JSON.stringify(nextProfile));
+  } catch {}
+  updateAccountUI();
+
+  if (/^https?:\/\//i.test(cleanUrl) || cleanUrl === "") {
+    try {
+      await currentUser.updateProfile({ photoURL: cleanUrl || null });
+    } catch {}
+  }
+
+  await ccDb.collection("users").doc(currentUser.uid).set({
+    ...nextProfile,
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  }, { merge: true });
+
+  await syncSellerListingsFields({ ownerPhoto: cleanUrl });
+}
+
+async function saveProfileDetails(event) {
+  event.preventDefault();
+  if (!currentUser || !firebaseReady()) return;
+
+  const name = $("profileFullName").value.trim();
+  const nickname = $("profileNickname").value.trim();
+  if (!name) {
+    showNotice("Enter your full name.");
+    $("profileFullName").focus();
+    return;
+  }
+
+  const { links, invalidInput, invalidLabel } = collectSocialLinks("profile");
+  if (invalidInput) {
+    showNotice(`Enter a valid ${invalidLabel} URL (for example https://...).`);
+    invalidInput.focus();
+    return;
+  }
+
+  const saveBtn = $("saveProfileDetailsBtn");
+  saveBtn.disabled = true;
+  saveBtn.textContent = "Saving...";
+
+  try {
+    const nextProfile = {
+      uid: currentUser.uid,
+      name,
+      nickname,
+      email: currentUser.email || "",
+      role: currentProfile?.role || "buyer",
+      photoURL: sanitizeImageUrl(currentProfile?.photoURL || currentUser.photoURL || ""),
+      links: links || {}
+    };
+    currentProfile = nextProfile;
+    try {
+      localStorage.setItem(`campusCartProfile_${currentUser.uid}`, JSON.stringify(nextProfile));
+    } catch {}
+    updateAccountUI();
+
+    try {
+      await currentUser.updateProfile({ displayName: name });
+    } catch {}
+
+    await ccDb.collection("users").doc(currentUser.uid).set({
+      ...nextProfile,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+
+    await syncSellerListingsFields({
+      ownerName: name,
+      ownerNickname: nickname,
+      ownerLinks: nextProfile.links
+    });
+
+    showNotice("Profile updated.");
+  } catch (error) {
+    console.error(error);
+    showNotice("Could not save profile changes. Check Firestore rules.");
+  } finally {
+    saveBtn.disabled = false;
+    saveBtn.textContent = "Save profile changes";
+  }
+}
+
+async function handleProfilePhotoFileChange(file) {
+  if (!file || !currentUser || !firebaseReady()) return;
+  if (!file.type.startsWith("image/")) {
+    showNotice("Choose an image file.");
+    return;
+  }
+  if (file.size >= 5 * 1024 * 1024) {
+    showNotice("Choose an image smaller than 5 MB.");
+    return;
+  }
+
+  setProfilePhotoBusy(true);
+  try {
+    const { blob, dataUrl } = await compressProfileImage(file);
+    let finalUrl = dataUrl;
+
+    if (window.ccStorage && blob) {
+      try {
+        const ref = ccStorage.ref(`profile-images/${currentUser.uid}/avatar-${Date.now()}.jpg`);
+        await ref.put(blob, { contentType: "image/jpeg" });
+        finalUrl = await ref.getDownloadURL();
+      } catch (storageError) {
+        console.warn("Storage upload unavailable, falling back to compressed profile avatar:", storageError);
+      }
+    }
+
+    await saveProfilePicture(finalUrl);
+    showNotice("Profile picture updated.");
+  } catch (error) {
+    console.error(error);
+    showNotice("Could not update profile picture.");
+  } finally {
+    $("profilePhotoFile").value = "";
+    setProfilePhotoBusy(false);
+  }
 }
 
 async function openAccountPanel(section = "overview") {
@@ -948,7 +1557,11 @@ async function handleAuthState(user) {
   if (user) {
     let cached = null;
     try { cached = JSON.parse(localStorage.getItem(`campusCartProfile_${user.uid}`) || "null"); } catch {}
-    currentProfile = cached || { name: user.displayName || user.email, role: "buyer" };
+    currentProfile = cached || {
+      name: user.displayName || user.email,
+      role: "buyer",
+      photoURL: user.photoURL || ""
+    };
   } else {
     currentProfile = null;
   }
@@ -972,9 +1585,16 @@ async function handleAuthState(user) {
         const doc = await safeGetDoc(ccDb.collection("users").doc(user.uid));
         if (doc.exists) {
           currentProfile = doc.data();
+          if (!currentProfile.photoURL && user.photoURL) {
+            currentProfile.photoURL = user.photoURL;
+          }
           try { localStorage.setItem(profileCacheKey, JSON.stringify(currentProfile)); } catch {}
         } else if (!currentProfile) {
-          currentProfile = { name: user.displayName || user.email, role: "buyer" };
+          currentProfile = {
+            name: user.displayName || user.email,
+            role: "buyer",
+            photoURL: user.photoURL || ""
+          };
         }
       } catch (error) {
         console.warn("Profile load fallback:", error);
@@ -1116,6 +1736,9 @@ async function saveProduct(event) {
     description: $("productDescription").value.trim(),
     ownerId: currentUser.uid,
     ownerName: currentProfile.name || currentUser.email,
+    ownerNickname: currentProfile?.nickname || "",
+    ownerPhoto: sanitizeImageUrl(currentProfile?.photoURL || currentUser.photoURL || ""),
+    ownerLinks: sanitizeLinksMap(currentProfile?.links),
     updatedAt: firebase.firestore.FieldValue.serverTimestamp()
   };
 
@@ -1172,8 +1795,9 @@ function conversationIdFor(a, b) {
 
 async function startConversation(product) {
   if (!currentUser) {
+    pendingMessageProduct = product;
     openAuth("login");
-    showNotice("Log in before messaging a seller.");
+    showNotice("Log in to message this seller directly.");
     return;
   }
   if (!product.ownerId) {
@@ -1187,12 +1811,16 @@ async function startConversation(product) {
   if (!firebaseReady()) return;
 
   const id = conversationIdFor(currentUser.uid, product.ownerId);
-  const participants = [currentUser.uid, product.ownerId];
+  const participants = [currentUser.uid, product.ownerId].sort();
   const data = {
     participants,
     participantNames: {
       [currentUser.uid]: currentProfile?.name || currentUser.email,
       [product.ownerId]: product.ownerName || "Seller"
+    },
+    participantPhotos: {
+      [currentUser.uid]: sanitizeImageUrl(currentProfile?.photoURL || currentUser.photoURL || ""),
+      [product.ownerId]: sanitizeImageUrl(product.ownerPhoto || "")
     },
     productId: String(product.id),
     productName: product.name,
@@ -1202,6 +1830,7 @@ async function startConversation(product) {
     await ccDb.collection("conversations").doc(id).set(data, { merge: true });
     selectedConversationId = id;
     showView("messages");
+    await openConversation(id);
     showNotice("Conversation opened.");
   } catch (error) {
     console.error(error);
@@ -1225,14 +1854,19 @@ function loadConversations() {
     .where("participants", "array-contains", currentUser.uid)
     .onSnapshot(snapshot => {
       const docs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      docs.sort((a, b) => timestampValue(b.updatedAt) - timestampValue(a.updatedAt));
       $("conversationList").innerHTML = docs.length ? docs.map(c => {
         const otherId = (c.participants || []).find(uid => uid !== currentUser.uid);
         const otherName = c.participantNames?.[otherId] || "CampusCart user";
+        const otherPhoto = sanitizeImageUrl(c.participantPhotos?.[otherId] || "");
         return `<button type="button" class="conversation-item ${selectedConversationId === c.id ? "selected" : ""}" data-conversation="${safeText(c.id)}">
-          <b>${safeText(otherName)}</b>
-          <span>${safeText(c.productName || "Product inquiry")}</span>
+          ${avatarMarkup(otherPhoto, otherName, "", "seller-modal-avatar")}
+          <span class="conversation-item-copy">
+            <b>${safeText(otherName)}</b>
+            <span>${safeText(c.productName || "Product inquiry")}</span>
+          </span>
         </button>`;
-      }).join("") : '<p class="empty">No conversations yet. Open any product and select Message seller.</p>';
+      }).join("") : '<p class="empty">No conversations yet. Click any seller or product and select Message seller.</p>';
 
       $("conversationList").querySelectorAll("[data-conversation]").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -1258,9 +1892,12 @@ async function openConversation(id) {
     if (!conversation.exists) return;
     const data = conversation.data();
     const otherId = data.participants.find(uid => uid !== currentUser.uid);
-    $("chatHeading").textContent = `${data.participantNames?.[otherId] || "CampusCart user"} · ${data.productName || "Product inquiry"}`;
+    const otherName = data.participantNames?.[otherId] || "CampusCart user";
+    const otherPhoto = sanitizeImageUrl(data.participantPhotos?.[otherId] || "");
+    $("chatHeading").innerHTML = `${avatarMarkup(otherPhoto, otherName, "", "seller-modal-avatar")}<span>${safeText(otherName)} · ${safeText(data.productName || "Product inquiry")}</span>`;
     $("messageInput").disabled = false;
     $("sendMessageBtn").disabled = false;
+    $("messageInput").focus();
 
     unsubscribeMessages = ccDb.collection("conversations").doc(id).collection("messages")
       .orderBy("createdAt", "asc")
@@ -1362,10 +1999,15 @@ $("closeProductModal").addEventListener("click", closeProductDetails);
 productModal.addEventListener("click", event => {
   if (event.target === productModal) closeProductDetails();
 });
+$("closeSellerModal").addEventListener("click", closeSellerProfile);
+sellerModal.addEventListener("click", event => {
+  if (event.target === sellerModal) closeSellerProfile();
+});
 
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
     closeProductDetails();
+    closeSellerProfile();
     closeCart();
     closeAuth();
     closeAccountPanel();
@@ -1444,6 +2086,58 @@ document.querySelectorAll("[data-nav-target]").forEach(button => {
 });
 
 $("settingCompactGrid").addEventListener("change", saveSettings);
+
+document.querySelectorAll("[data-theme-choice]").forEach(button => {
+  button.addEventListener("click", () => applyTheme(button.dataset.themeChoice));
+});
+if ($("footerThemeToggle")) {
+  $("footerThemeToggle").addEventListener("click", () => {
+    applyTheme(activeTheme === "dark" ? "light" : "dark");
+  });
+}
+
+$("uploadProfilePhotoBtn").addEventListener("click", () => {
+  $("profilePhotoFile").click();
+});
+$("profilePhotoFile").addEventListener("change", event => {
+  const file = event.target.files?.[0];
+  if (file) handleProfilePhotoFileChange(file);
+});
+$("saveProfilePhotoUrlBtn").addEventListener("click", async () => {
+  const raw = $("profilePhotoUrl").value.trim();
+  if (!raw) {
+    showNotice("Paste an image URL first or upload a photo.");
+    return;
+  }
+  if (!/^https?:\/\/[^\s"'<>]+$/i.test(raw)) {
+    showNotice("Enter a valid https:// image URL.");
+    return;
+  }
+  setProfilePhotoBusy(true);
+  try {
+    await saveProfilePicture(raw);
+    showNotice("Profile picture updated.");
+  } catch (error) {
+    console.error(error);
+    showNotice("Could not save profile picture.");
+  } finally {
+    setProfilePhotoBusy(false);
+  }
+});
+$("removeProfilePhotoBtn").addEventListener("click", async () => {
+  setProfilePhotoBusy(true);
+  try {
+    await saveProfilePicture("");
+    $("profilePhotoUrl").value = "";
+    showNotice("Profile picture removed.");
+  } catch (error) {
+    console.error(error);
+    showNotice("Could not remove profile picture.");
+  } finally {
+    setProfilePhotoBusy(false);
+  }
+});
+$("profileEditForm").addEventListener("submit", saveProfileDetails);
 
 $("accountResetPassword").addEventListener("click", async () => {
   if (!currentUser?.email) return;
@@ -1629,6 +2323,7 @@ function initPointerGlossEffects() {
 
 loadSettings();
 loadSavedItems();
+populateSocialBadges();
 renderFilters();
 renderProducts();
 renderCart();

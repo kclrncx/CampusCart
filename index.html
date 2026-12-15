@@ -10,6 +10,16 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <script>
+    (function () {
+      try {
+        var saved = JSON.parse(localStorage.getItem("campusCartSettings") || "{}");
+        if (saved.theme === "light" || saved.theme === "dark") {
+          document.documentElement.setAttribute("data-theme", saved.theme);
+        }
+      } catch (e) {}
+    })();
+  </script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -260,7 +270,16 @@
         <strong>CAMPUS CART</strong>
         <span>Student marketplace</span>
       </div>
-      <span class="footer-copy">© <span id="year"></span> Campus Cart</span>
+      <div class="footer-actions">
+        <button type="button" class="theme-toggle-btn" id="footerThemeToggle" aria-label="Switch to light mode">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+          </svg>
+          <span id="footerThemeLabel">Light mode</span>
+        </button>
+        <span class="footer-copy">© <span id="year"></span> Campus Cart</span>
+      </div>
     </div>
   </footer>
 
@@ -297,6 +316,14 @@
     <div class="product-modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
       <button type="button" class="modal-close" id="closeProductModal" aria-label="Close product details">×</button>
       <div id="modalContent" class="modal-content"></div>
+    </div>
+  </div>
+
+  <!-- Seller Profile Modal -->
+  <div class="product-modal" id="sellerModal" aria-hidden="true">
+    <div class="seller-modal-card" role="dialog" aria-modal="true" aria-labelledby="sellerModalTitle">
+      <button type="button" class="modal-close" id="closeSellerModal" aria-label="Close seller profile">×</button>
+      <div id="sellerModalContent" class="seller-modal-content"></div>
     </div>
   </div>
 
@@ -343,6 +370,58 @@
             <option value="seller">Seller</option>
           </select>
         </label>
+        <label id="authNicknameWrap" hidden>
+          <span class="field-label-text">Nickname <span class="optional-tag">(optional)</span></span>
+          <input id="authNickname" maxlength="40" placeholder="e.g. Alex">
+        </label>
+        <details class="auth-platforms-details" id="authSocialWrap" hidden>
+          <summary>Platform &amp; social links (optional)</summary>
+          <p class="auth-optional-hint">Let campus buyers or sellers know where else you are available. You can edit these anytime in User Profile.</p>
+          <div class="social-inputs-grid">
+            <label class="social-input-field">
+              <span class="social-input-label">
+                <span class="social-glow-badge" data-platform="facebook" aria-hidden="true"></span>
+                <span>Facebook</span>
+              </span>
+              <input id="authLinkFacebook" type="text" inputmode="url" maxlength="240" placeholder="https://facebook.com/username">
+            </label>
+            <label class="social-input-field">
+              <span class="social-input-label">
+                <span class="social-glow-badge" data-platform="messenger" aria-hidden="true"></span>
+                <span>Messenger</span>
+              </span>
+              <input id="authLinkMessenger" type="text" inputmode="url" maxlength="240" placeholder="https://m.me/username">
+            </label>
+            <label class="social-input-field">
+              <span class="social-input-label">
+                <span class="social-glow-badge" data-platform="instagram" aria-hidden="true"></span>
+                <span>Instagram</span>
+              </span>
+              <input id="authLinkInstagram" type="text" inputmode="url" maxlength="240" placeholder="https://instagram.com/username">
+            </label>
+            <label class="social-input-field">
+              <span class="social-input-label">
+                <span class="social-glow-badge" data-platform="tiktok" aria-hidden="true"></span>
+                <span>TikTok</span>
+              </span>
+              <input id="authLinkTiktok" type="text" inputmode="url" maxlength="240" placeholder="https://tiktok.com/@username">
+            </label>
+            <label class="social-input-field">
+              <span class="social-input-label">
+                <span class="social-glow-badge" data-platform="x" aria-hidden="true"></span>
+                <span>X / Twitter</span>
+              </span>
+              <input id="authLinkX" type="text" inputmode="url" maxlength="240" placeholder="https://x.com/username">
+            </label>
+            <label class="social-input-field">
+              <span class="social-input-label">
+                <span class="social-glow-badge" data-platform="website" aria-hidden="true"></span>
+                <span>Website / Other</span>
+              </span>
+              <input id="authLinkWebsite" type="text" inputmode="url" maxlength="240" placeholder="https://yourlink.com">
+            </label>
+          </div>
+        </details>
         <button class="primary auth-submit" type="submit" id="authSubmit">Login</button>
       </form>
       <p class="auth-switch" id="authSwitch">No account yet? <button type="button" id="switchAuthMode">Register</button></p>
@@ -406,13 +485,102 @@
       <div class="account-content">
         <section class="account-page" id="accountSectionOverview">
           <div class="profile-summary">
-            <h3 id="accountPanelName">Guest</h3>
-            <p class="profile-email" id="accountPanelEmail">Sign in to sync your cart, messages, and listings.</p>
-            <div class="account-meta">
-              <span id="accountPanelRole">Visitor</span>
-              <span aria-hidden="true">·</span>
-              <span id="accountPanelVerification">Not signed in</span>
+            <div class="profile-identity-row">
+              <div class="profile-avatar-lg" id="profileAvatarPreview" aria-hidden="true">CC</div>
+              <div class="profile-identity-text">
+                <h3 id="accountPanelName">Guest</h3>
+                <p class="profile-nickname" id="accountPanelNickname" hidden></p>
+                <p class="profile-email" id="accountPanelEmail">Sign in to sync your cart, messages, and listings.</p>
+                <div class="account-meta">
+                  <span id="accountPanelRole">Visitor</span>
+                  <span aria-hidden="true">·</span>
+                  <span id="accountPanelVerification">Not signed in</span>
+                </div>
+              </div>
             </div>
+
+            <div class="profile-social-row" id="profileSocialRow" hidden></div>
+
+            <div class="profile-photo-controls" id="profilePhotoControls" hidden>
+              <input type="file" id="profilePhotoFile" accept="image/*" hidden>
+              <div class="profile-photo-actions">
+                <button type="button" class="secondary-btn" id="uploadProfilePhotoBtn">Upload photo</button>
+                <button type="button" class="text-btn" id="removeProfilePhotoBtn" hidden>Remove</button>
+              </div>
+              <div class="profile-photo-url-row">
+                <input type="url" id="profilePhotoUrl" placeholder="Or paste profile image URL (https://...)" aria-label="Profile image URL">
+                <button type="button" class="secondary-btn" id="saveProfilePhotoUrlBtn">Save</button>
+              </div>
+              <small class="profile-photo-hint">Shown on your profile and seller listings in the shop (under 5 MB).</small>
+            </div>
+          </div>
+
+          <div class="settings-block" id="profileDetailsBlock" hidden>
+            <p class="eyebrow">Identity &amp; Availability</p>
+            <h3>Edit profile &amp; links</h3>
+            <p>Manage your full name, nickname, and platforms where others can reach you.</p>
+            <form id="profileEditForm" class="profile-edit-form">
+              <div class="profile-fields-grid">
+                <label>
+                  <span class="field-label-text">Full name</span>
+                  <input id="profileFullName" required maxlength="80" placeholder="Your full name">
+                </label>
+                <label>
+                  <span class="field-label-text">Nickname <span class="optional-tag">(optional)</span></span>
+                  <input id="profileNickname" maxlength="40" placeholder="e.g. Alex">
+                </label>
+              </div>
+              <div class="profile-links-fieldset">
+                <span class="profile-links-heading">Available on (optional)</span>
+                <div class="social-inputs-grid">
+                  <label class="social-input-field">
+                    <span class="social-input-label">
+                      <span class="social-glow-badge" data-platform="facebook" aria-hidden="true"></span>
+                      <span>Facebook</span>
+                    </span>
+                    <input id="profileLinkFacebook" type="text" inputmode="url" maxlength="240" placeholder="https://facebook.com/username">
+                  </label>
+                  <label class="social-input-field">
+                    <span class="social-input-label">
+                      <span class="social-glow-badge" data-platform="messenger" aria-hidden="true"></span>
+                      <span>Messenger</span>
+                    </span>
+                    <input id="profileLinkMessenger" type="text" inputmode="url" maxlength="240" placeholder="https://m.me/username">
+                  </label>
+                  <label class="social-input-field">
+                    <span class="social-input-label">
+                      <span class="social-glow-badge" data-platform="instagram" aria-hidden="true"></span>
+                      <span>Instagram</span>
+                    </span>
+                    <input id="profileLinkInstagram" type="text" inputmode="url" maxlength="240" placeholder="https://instagram.com/username">
+                  </label>
+                  <label class="social-input-field">
+                    <span class="social-input-label">
+                      <span class="social-glow-badge" data-platform="tiktok" aria-hidden="true"></span>
+                      <span>TikTok</span>
+                    </span>
+                    <input id="profileLinkTiktok" type="text" inputmode="url" maxlength="240" placeholder="https://tiktok.com/@username">
+                  </label>
+                  <label class="social-input-field">
+                    <span class="social-input-label">
+                      <span class="social-glow-badge" data-platform="x" aria-hidden="true"></span>
+                      <span>X / Twitter</span>
+                    </span>
+                    <input id="profileLinkX" type="text" inputmode="url" maxlength="240" placeholder="https://x.com/username">
+                  </label>
+                  <label class="social-input-field">
+                    <span class="social-input-label">
+                      <span class="social-glow-badge" data-platform="website" aria-hidden="true"></span>
+                      <span>Website / Other</span>
+                    </span>
+                    <input id="profileLinkWebsite" type="text" inputmode="url" maxlength="240" placeholder="https://yourlink.com">
+                  </label>
+                </div>
+              </div>
+              <div class="profile-edit-actions">
+                <button type="submit" class="primary" id="saveProfileDetailsBtn">Save profile changes</button>
+              </div>
+            </form>
           </div>
 
           <div class="profile-stats">
@@ -432,6 +600,16 @@
         </section>
 
         <section class="account-page" id="accountSectionSecurity" hidden>
+          <div class="settings-block">
+            <p class="eyebrow">Appearance</p>
+            <h3>Theme mode</h3>
+            <p>Choose between dark glossy and light frosted glass.</p>
+            <div class="theme-switch" role="group" aria-label="Theme mode">
+              <button type="button" class="theme-option active" data-theme-choice="dark" aria-pressed="true">Dark</button>
+              <button type="button" class="theme-option" data-theme-choice="light" aria-pressed="false">Light</button>
+            </div>
+          </div>
+
           <div class="settings-block">
             <p class="eyebrow">Preferences</p>
             <h3>Marketplace display</h3>
