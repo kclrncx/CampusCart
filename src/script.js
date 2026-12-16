@@ -38,6 +38,7 @@ let authMode = "login";
 let liveProducts = [];
 let selectedConversationId = null;
 let pendingMessageProduct = null;
+const conversationCache = new Map();
 let unsubscribeProducts = null;
 let unsubscribeConversations = null;
 let unsubscribeMessages = null;
@@ -283,13 +284,16 @@ function applyTheme(theme, persist = true) {
     btn.setAttribute("aria-pressed", String(isMatch));
   });
 
-  const footerBtn = $("footerThemeToggle");
-  const footerLabel = $("footerThemeLabel");
-  if (footerBtn && footerLabel) {
+  const headerThemeBtn = $("headerThemeToggle");
+  const headerThemeLabel = $("headerThemeLabel");
+  if (headerThemeBtn && headerThemeLabel) {
     const nextIsLight = activeTheme === "dark";
-    footerLabel.textContent = nextIsLight ? "Light mode" : "Dark mode";
-    footerBtn.setAttribute("aria-label", nextIsLight ? "Switch to light mode" : "Switch to dark mode");
-    const svg = footerBtn.querySelector("svg");
+    const labelText = nextIsLight ? "Light mode" : "Dark mode";
+    const ariaText = nextIsLight ? "Switch to light mode" : "Switch to dark mode";
+    headerThemeLabel.textContent = labelText;
+    headerThemeBtn.setAttribute("aria-label", ariaText);
+    headerThemeBtn.setAttribute("title", ariaText);
+    const svg = headerThemeBtn.querySelector("svg");
     if (svg) {
       svg.innerHTML = nextIsLight
         ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>'
@@ -736,7 +740,9 @@ async function loadCartForUser(user) {
     writeCart(combined);
     cartReady = true;
     renderCart();
-    persistCart();
+    if (Object.keys(guest).length > 0) {
+      persistCart();
+    }
     localStorage.removeItem(guestCartKey);
   } catch (error) {
     if (token !== cartLoadToken) return;
@@ -1327,6 +1333,42 @@ async function syncSellerListingsFields(fields) {
   }
 }
 
+async function upsertCurrentUserProfile(profileFields) {
+  if (!currentUser || !firebaseReady()) return;
+  const userRef = ccDb.collection("users").doc(currentUser.uid);
+  let existing = null;
+  try {
+    existing = await safeGetDoc(userRef);
+  } catch (readError) {
+    if (readError?.code === "permission-denied") {
+      await currentUser.getIdToken(true).catch(() => null);
+      existing = await safeGetDoc(userRef);
+    } else {
+      throw readError;
+    }
+  }
+  if (existing && existing.exists) {
+    const existingRole = existing.data()?.role;
+    const { role: _ignoredRole, ...safeUpdate } = profileFields;
+    await userRef.update({
+      ...safeUpdate,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    if (existingRole && currentProfile) {
+      currentProfile.role = existingRole;
+      try {
+        localStorage.setItem(`campusCartProfile_${currentUser.uid}`, JSON.stringify(currentProfile));
+      } catch {}
+    }
+  } else {
+    await userRef.set({
+      ...profileFields,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+  }
+}
+
 async function saveProfilePicture(rawUrl) {
   if (!currentUser || !firebaseReady()) return;
   const cleanUrl = sanitizeImageUrl(rawUrl);
@@ -1356,10 +1398,7 @@ async function saveProfilePicture(rawUrl) {
     } catch {}
   }
 
-  await ccDb.collection("users").doc(currentUser.uid).set({
-    ...nextProfile,
-    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-  }, { merge: true });
+  await upsertCurrentUserProfile(nextProfile);
 
   await syncSellerListingsFields({ ownerPhoto: cleanUrl });
 }
@@ -1407,10 +1446,7 @@ async function saveProfileDetails(event) {
       await currentUser.updateProfile({ displayName: name });
     } catch {}
 
-    await ccDb.collection("users").doc(currentUser.uid).set({
-      ...nextProfile,
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-    }, { merge: true });
+    await upsertCurrentUserProfile(nextProfile);
 
     await syncSellerListingsFields({
       ownerName: name,
@@ -1532,7 +1568,7 @@ async function submitAccountRemovalRequest() {
     await ccDb.collection("accountDeletionRequests").doc(currentUser.uid).set({
       uid: currentUser.uid,
       email: currentUser.email,
-      name: currentProfile?.name || "",
+      name: String(currentProfile?.name || "").slice(0, 80),
       role: currentProfile?.role || "buyer",
       status: "pending",
       requestedAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -1553,8 +1589,23 @@ async function handleAuthState(user) {
     showNotice("Verify your email before using CampusCart.");
     user = null;
   }
+  const previousUid = currentUser?.uid || null;
   currentUser = user;
+  if (!user || user.uid !== previousUid) {
+    selectedConversationId = null;
+    conversationCache.clear();
+    if (!user) pendingMessageProduct = null;
+    $("chatHeading").textContent = "Select a conversation";
+    $("chatMessages").innerHTML = '<p class="empty">Your messages will appear here.</p>';
+    $("messageInput").value = "";
+    $("messageInput").disabled = true;
+    $("sendMessageBtn").disabled = true;
+  }
   if (user) {
+    const tokenResult = await user.getIdTokenResult().catch(() => null);
+    if (!tokenResult?.claims?.email_verified) {
+      await user.getIdToken(true).catch(() => null);
+    }
     let cached = null;
     try { cached = JSON.parse(localStorage.getItem(`campusCartProfile_${user.uid}`) || "null"); } catch {}
     currentProfile = cached || {
@@ -1582,19 +1633,37 @@ async function handleAuthState(user) {
     const profileCacheKey = `campusCartProfile_${user.uid}`;
     syncTasks.push((async () => {
       try {
-        const doc = await safeGetDoc(ccDb.collection("users").doc(user.uid));
+        const userRef = ccDb.collection("users").doc(user.uid);
+        const doc = await safeGetDoc(userRef);
         if (doc.exists) {
           currentProfile = doc.data();
           if (!currentProfile.photoURL && user.photoURL) {
             currentProfile.photoURL = user.photoURL;
           }
           try { localStorage.setItem(profileCacheKey, JSON.stringify(currentProfile)); } catch {}
-        } else if (!currentProfile) {
-          currentProfile = {
+        } else {
+          const fallbackProfile = currentProfile || {
+            uid: user.uid,
             name: user.displayName || user.email,
+            nickname: "",
+            email: user.email || "",
             role: "buyer",
-            photoURL: user.photoURL || ""
+            photoURL: user.photoURL || "",
+            links: {}
           };
+          currentProfile = fallbackProfile;
+          try {
+            await userRef.set({
+              uid: user.uid,
+              name: fallbackProfile.name || user.displayName || user.email || "",
+              nickname: fallbackProfile.nickname || "",
+              email: user.email || "",
+              role: fallbackProfile.role === "seller" ? "seller" : "buyer",
+              photoURL: sanitizeImageUrl(fallbackProfile.photoURL || ""),
+              links: sanitizeLinksMap(fallbackProfile.links),
+              createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+          } catch {}
         }
       } catch (error) {
         console.warn("Profile load fallback:", error);
@@ -1781,11 +1850,20 @@ async function deleteProduct(id) {
   if (!confirmed) return;
 
   try {
+    const tokenResult = await currentUser.getIdTokenResult().catch(() => null);
+    if (!tokenResult?.claims?.email_verified) {
+      await currentUser.getIdToken(true).catch(() => null);
+    }
     await ccDb.collection("products").doc(id).delete();
+    if ($("editProductId").value === id) {
+      resetProductForm();
+    }
     showNotice("Product deleted.");
   } catch (error) {
-    console.error(error);
-    showNotice("Could not delete product. Check Firestore rules.");
+    console.error("Failed to delete product:", error);
+    showNotice(error?.code === "permission-denied"
+      ? "Delete blocked by Firestore rules. Publish the updated src/firestore.rules in Firebase Console."
+      : "Could not delete product. Check Firestore rules.");
   }
 }
 
@@ -1812,8 +1890,7 @@ async function startConversation(product) {
 
   const id = conversationIdFor(currentUser.uid, product.ownerId);
   const participants = [currentUser.uid, product.ownerId].sort();
-  const data = {
-    participants,
+  const updatePayload = {
     participantNames: {
       [currentUser.uid]: currentProfile?.name || currentUser.email,
       [product.ownerId]: product.ownerName || "Seller"
@@ -1826,15 +1903,40 @@ async function startConversation(product) {
     productName: product.name,
     updatedAt: firebase.firestore.FieldValue.serverTimestamp()
   };
+  const data = {
+    participants,
+    ...updatePayload
+  };
   try {
-    await ccDb.collection("conversations").doc(id).set(data, { merge: true });
-    selectedConversationId = id;
+    const tokenResult = await currentUser.getIdTokenResult().catch(() => null);
+    if (!tokenResult?.claims?.email_verified) {
+      await currentUser.getIdToken(true).catch(() => null);
+    }
+    const existingSnap = await ccDb.collection("conversations")
+      .where("participants", "array-contains", currentUser.uid)
+      .get();
+    const existingDoc = existingSnap.docs.find(docSnap => {
+      const list = docSnap.data()?.participants;
+      return docSnap.id === id || (Array.isArray(list) && list.includes(product.ownerId));
+    });
+    const targetRef = existingDoc ? existingDoc.ref : ccDb.collection("conversations").doc(id);
+    const targetId = targetRef.id;
+    if (existingDoc) {
+      await targetRef.update(updatePayload);
+      conversationCache.set(targetId, { id: targetId, ...existingDoc.data(), ...updatePayload });
+    } else {
+      await targetRef.set(data);
+      conversationCache.set(targetId, { id: targetId, ...data });
+    }
+    selectedConversationId = targetId;
     showView("messages");
-    await openConversation(id);
+    await openConversation(targetId);
     showNotice("Conversation opened.");
   } catch (error) {
-    console.error(error);
-    showNotice("Could not start conversation. Check Firestore rules.");
+    console.error("Failed to start conversation:", error);
+    showNotice(error?.code === "permission-denied"
+      ? "Permission denied on conversations. Publish src/firestore.rules in Firebase Console."
+      : "Could not start conversation. Check Firestore rules.");
   }
 }
 
@@ -1854,6 +1956,7 @@ function loadConversations() {
     .where("participants", "array-contains", currentUser.uid)
     .onSnapshot(snapshot => {
       const docs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      docs.forEach(docItem => conversationCache.set(docItem.id, docItem));
       docs.sort((a, b) => timestampValue(b.updatedAt) - timestampValue(a.updatedAt));
       $("conversationList").innerHTML = docs.length ? docs.map(c => {
         const otherId = (c.participants || []).find(uid => uid !== currentUser.uid);
@@ -1876,22 +1979,31 @@ function loadConversations() {
         });
       });
 
-      if (selectedConversationId && docs.some(c => c.id === selectedConversationId)) {
+      if (selectedConversationId && docs.some(c => c.id === selectedConversationId) && !unsubscribeMessages) {
         openConversation(selectedConversationId);
       }
     }, error => {
-      console.error(error);
+      console.error("Failed to load conversations:", error);
       $("conversationList").innerHTML = '<p class="empty">Unable to load conversations. Check Firestore rules.</p>';
     });
 }
 
 async function openConversation(id) {
-  if (unsubscribeMessages) unsubscribeMessages();
+  if (!currentUser || !id) return;
+  if (unsubscribeMessages) {
+    unsubscribeMessages();
+    unsubscribeMessages = null;
+  }
   try {
-    const conversation = await safeGetDoc(ccDb.collection("conversations").doc(id));
-    if (!conversation.exists) return;
-    const data = conversation.data();
-    const otherId = data.participants.find(uid => uid !== currentUser.uid);
+    let data = conversationCache.get(id) || null;
+    if (!data) {
+      const conversation = await safeGetDoc(ccDb.collection("conversations").doc(id));
+      if (!conversation.exists || selectedConversationId !== id) return;
+      data = conversation.data();
+      conversationCache.set(id, { id, ...data });
+    }
+    if (selectedConversationId !== id) return;
+    const otherId = (data.participants || []).find(uid => uid !== currentUser.uid);
     const otherName = data.participantNames?.[otherId] || "CampusCart user";
     const otherPhoto = sanitizeImageUrl(data.participantPhotos?.[otherId] || "");
     $("chatHeading").innerHTML = `${avatarMarkup(otherPhoto, otherName, "", "seller-modal-avatar")}<span>${safeText(otherName)} · ${safeText(data.productName || "Product inquiry")}</span>`;
@@ -1916,6 +2028,13 @@ async function openConversation(id) {
       });
   } catch (error) {
     console.warn("Conversation load error:", error);
+    if (error?.code === "permission-denied") {
+      selectedConversationId = null;
+      $("chatHeading").textContent = "Select a conversation";
+      $("chatMessages").innerHTML = '<p class="empty">Your messages will appear here.</p>';
+      $("messageInput").disabled = true;
+      $("sendMessageBtn").disabled = true;
+    }
     showNotice(isOfflineFirestoreError(error)
       ? "Unable to open conversation while offline."
       : "Could not open conversation. Check Firestore rules.");
@@ -2090,8 +2209,8 @@ $("settingCompactGrid").addEventListener("change", saveSettings);
 document.querySelectorAll("[data-theme-choice]").forEach(button => {
   button.addEventListener("click", () => applyTheme(button.dataset.themeChoice));
 });
-if ($("footerThemeToggle")) {
-  $("footerThemeToggle").addEventListener("click", () => {
+if ($("headerThemeToggle")) {
+  $("headerThemeToggle").addEventListener("click", () => {
     applyTheme(activeTheme === "dark" ? "light" : "dark");
   });
 }

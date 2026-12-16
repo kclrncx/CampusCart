@@ -1482,14 +1482,16 @@ footer {
 .theme-toggle-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
-  height: 34px;
-  padding: 0 12px;
+  height: 40px;
+  padding: 0 13px;
   border: 1px solid var(--control-border);
   border-radius: var(--radius-sm);
   background: var(--control-bg);
+  backdrop-filter: blur(12px);
   color: var(--ink);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
   box-shadow: var(--control-highlight);
@@ -3363,6 +3365,13 @@ footer {
     grid-template-columns: 1fr;
   }
   .cartbtn span:not(.cart-count) {
+    display: none;
+  }
+  .theme-toggle-btn {
+    width: 40px;
+    padding: 0;
+  }
+  .theme-toggle-label {
     display: none;
   }
   .account-btn {
